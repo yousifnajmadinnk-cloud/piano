@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17120f">
+<meta name="author" content="C. Yousif Najmadin">
+<title>پیانۆی گیرفان</title>
+<meta name="claude:search" content="A playable piano keyboard for phones with Kurdish (Sorani) controls and a learning mode. Tap or slide across ivory and ebony keys, switch between piano, organ and soft sounds, hold a sustain pedal, follow beginner lessons with finger numbers, listen to a melody play itself with keys lighting up, or type any melody in note names and practise it with the next key highlighted. Looks like a dark lacquered piano with a red felt strip.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700&family=Noto+Sans+Arabic:wght@400;600&display=swap">
+<style>
+/* Layout: one-screen instrument — slim control bar, practice strip, keyboard fills the rest; learning sheet slides over it. Single dark "lacquered piano" look by choice. */
+:root{
+  --lacquer:#17120f;
+  --lacquer-2:#241c17;
+  --line:#3a2e26;
+  --ivory:#f4efe3;
+  --ivory-down:#d9d1bf;
+  --ebony:#0d0b0a;
+  --ebony-down:#3b322c;
+  --felt:#a3322a;
+  --felt-soft:#e7b4ab;
+  --brass:#d6a444;
+  --text:#efe7da;
+  --muted:#a8998a;
+  --f-display:"Noto Kufi Arabic","Noto Sans Arabic",Tahoma,sans-serif;
+  --f-body:"Noto Sans Arabic",Tahoma,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--lacquer);color:var(--text);font-family:var(--f-body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.app{height:100%;display:flex;flex-direction:column;gap:8px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:10px 12px;box-sizing:border-box}
+header{display:flex;align-items:center;gap:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:1.15rem;margin:0;color:var(--text);flex:none}
+.controls{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;padding-bottom:2px}
+.controls::-webkit-scrollbar{display:none}
+.ctl{display:flex;align-items:center;gap:6px;background:var(--lacquer-2);border:1px solid var(--line);border-radius:10px;padding:4px 6px;flex:none}
+.ctl label{font-size:.72rem;color:var(--muted);padding-inline:4px}
+button,select,textarea{font:inherit;color:var(--text)}
+button,select{font-size:.85rem;background:transparent;border:0;border-radius:7px;padding:6px 10px;cursor:pointer;min-height:32px}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+select{background:var(--lacquer)}
+.seg button[aria-pressed="true"]{background:var(--felt);color:#fff}
+.oct-val{font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;font-weight:600}
+.toggle[aria-pressed="true"]{background:var(--brass);color:var(--ebony);font-weight:600}
+input[type=range]{width:80px;accent-color:var(--felt)}
+.learn-btn{flex:none;background:var(--brass);color:var(--ebony);font-weight:700;font-family:var(--f-display);border-radius:10px;padding-inline:14px}
+
+/* practice strip */
+.practice{display:flex;flex-direction:column;gap:6px;background:var(--lacquer-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.p-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:.8rem;line-height:1.5}
+.p-top strong{font-family:var(--f-display);font-size:.88rem;color:var(--brass)}
+.p-top .p-text{color:var(--muted);flex:1;min-width:0}
+.msg{font-size:.8rem;color:var(--muted);font-weight:600}
+.msg.win{color:var(--brass)}
+.p-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.song-notes{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 220px;min-width:0;direction:ltr;scroll-behavior:smooth}
+.song-notes::-webkit-scrollbar{display:none}
+.chip{flex:none;min-width:34px;padding:2px 4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:6px;background:var(--lacquer);border:1px solid var(--line);color:var(--muted);font-size:.8rem;line-height:1.2;min-height:34px}
+.chip .fg{font-size:.62rem;opacity:.85;font-variant-numeric:tabular-nums}
+.chip.long{min-width:52px}
+.chip.done{color:#6f6156;border-color:transparent}
+.chip.now{background:var(--brass);color:var(--ebony);border-color:var(--brass);font-weight:700}
+.p-btns{display:flex;gap:4px;align-items:center;flex:none}
+.p-btns button{background:var(--lacquer);border:1px solid var(--line)}
+.p-btns #demo{border-color:var(--brass);color:var(--brass);font-weight:600}
+.p-btns #demo[aria-pressed="true"]{background:var(--brass);color:var(--ebony)}
+
+.rotate{font-size:.72rem;color:var(--muted);text-align:center;margin:0}
+@media (orientation:landscape){.rotate{display:none}}
+
+/* keyboard */
+.board{flex:1;min-height:140px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;
+  background:var(--ebony);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.5)}
+.felt{height:8px;background:var(--felt);box-shadow:inset 0 -2px 3px rgba(0,0,0,.35);flex:none}
+.keys{position:relative;flex:1;display:flex;direction:ltr;touch-action:none}
+.white{flex:1;position:relative;background:linear-gradient(var(--ivory) 85%,#e6dfcf);border-right:1px solid #b9b09d;
+  border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;box-sizing:border-box;
+  color:#7a6e60;font-size:.78rem;font-weight:600;transition:background .06s}
+.white:last-child{border-right:0}
+.white.down{background:linear-gradient(var(--ivory-down) 85%,#cbc2ae);box-shadow:inset 0 4px 8px rgba(0,0,0,.18)}
+.white.wrong{background:var(--felt-soft)}
+.white.c-mark{color:var(--felt)}
+.black{position:absolute;top:0;height:60%;z-index:2;background:linear-gradient(#2a2420,var(--ebony) 12%,var(--ebony) 88%,#26201c);
+  border-radius:0 0 4px 4px;box-shadow:0 3px 4px rgba(0,0,0,.5);transition:background .06s}
+.black.down{background:var(--ebony-down);box-shadow:none}
+.black.wrong{background:var(--felt)}
+.key.hint::after{content:attr(data-fg);position:absolute;left:50%;transform:translateX(-50%);min-width:18px;height:18px;border-radius:9px;
+  background:var(--brass);color:var(--ebony);font-size:.7rem;font-weight:700;line-height:18px;text-align:center;
+  box-shadow:0 0 0 4px rgba(214,164,68,.3),0 0 14px var(--brass);animation:pulse 1s ease-in-out infinite}
+.white.hint::after{top:20%}
+.black.hint::after{bottom:12%}
+.key.demo-on.white{background:linear-gradient(#f3dca6 85%,#e3c98b)}
+.key.demo-on.black{background:#8a6a2a}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(214,164,68,.15),0 0 18px var(--brass)}}
+@media (prefers-reduced-motion:reduce){.key.hint::after{animation:none}}
+
+/* learning sheet */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(8,6,5,.72);display:flex;align-items:center;justify-content:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.card{background:var(--lacquer-2);border:1px solid var(--line);border-radius:14px;width:100%;max-width:620px;max-height:100%;overflow-y:auto;
+  padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;-webkit-user-select:text;user-select:text}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2{font-family:var(--f-display);font-size:1.1rem;margin:0}
+.card h3{font-family:var(--f-display);font-size:.85rem;color:var(--brass);margin:0 0 8px;font-weight:500}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.item{text-align:start;background:var(--lacquer);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.item:hover{border-color:var(--brass)}
+.item b{font-weight:600;font-size:.88rem}
+.item span{font-size:.74rem;color:var(--muted);line-height:1.5}
+textarea{width:100%;box-sizing:border-box;min-height:74px;background:var(--lacquer);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.95rem;resize:vertical;direction:rtl}
+.help{font-size:.74rem;color:var(--muted);line-height:1.7;margin:6px 0 0}
+.help code{background:var(--lacquer);padding:1px 5px;border-radius:4px;color:var(--text);direction:ltr;unicode-bidi:isolate}
+.err{font-size:.78rem;color:var(--felt-soft);margin:6px 0 0;min-height:1em}
+.go{background:var(--felt);color:#fff;font-weight:600;padding-inline:18px;margin-top:4px}
+.txt{flex:1 1 140px;min-width:0;box-sizing:border-box;font:inherit;font-size:.9rem;color:var(--text);background:var(--lacquer);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.alt{background:var(--lacquer);border:1px solid var(--brass);color:var(--brass);font-weight:600}
+.credit{font-size:.74rem;color:var(--muted);text-align:center;margin:0;direction:ltr}
+.foot{font-size:.7rem;color:var(--muted);text-align:center;margin:0;direction:ltr}
+.saved{display:flex;align-items:center;gap:6px;background:var(--lacquer);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.saved .nm{flex:1;min-width:0;text-align:start;font-weight:600;font-size:.88rem;overflow-wrap:anywhere;padding:6px}
+.saved button{border:1px solid var(--line);flex:none}
+.saved .del{color:var(--felt-soft)}
+.file-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+.file-btn{background:var(--felt);color:#fff;font-weight:600;border-radius:7px;padding:8px 16px;cursor:pointer;font-size:.85rem}
+.file-btn:focus-within{outline:2px solid var(--brass);outline-offset:1px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.num{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.num input{width:64px;font:inherit;font-size:.85rem;color:var(--text);background:var(--lacquer);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.status{font-size:.8rem;color:var(--brass);margin:8px 0 0;min-height:1em}
+.status.bad{color:var(--felt-soft)}
+.bar{height:4px;background:var(--lacquer);border-radius:2px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .15s}
+</style>
+
+</head>
+<body>
+<div class="app" dir="rtl">
+  <header>
+    <h1>پیانۆی گیرفان</h1>
+    <button class="learn-btn" id="openLearn">فێربوون</button>
+    <div class="controls">
+      <div class="ctl seg" id="soundSeg" role="group" aria-label="دەنگ">
+        <button id="snd-piano" data-s="piano" aria-pressed="true">پیانۆ</button>
+        <button id="snd-organ" data-s="organ" aria-pressed="false">ئۆرگ</button>
+        <button id="snd-soft" data-s="soft" aria-pressed="false">نەرم</button>
+      </div>
+      <div class="ctl">
+        <label>ئۆکتاڤ</label>
+        <button id="octDown" aria-label="ئۆکتاڤ نزمتر">−</button>
+        <span class="oct-val" id="octVal">4</span>
+        <button id="octUp" aria-label="ئۆکتاڤ بەرزتر">+</button>
+      </div>
+      <div class="ctl">
+        <button class="toggle" id="sustain" aria-pressed="false">پێدالی درێژکردنەوە</button>
+      </div>
+      <div class="ctl">
+        <label for="labels">ناوی نۆتە</label>
+        <select id="labels">
+          <option value="sol">دۆ ڕێ می</option>
+          <option value="abc">C D E</option>
+          <option value="none">بێ ناو</option>
+        </select>
+      </div>
+      <div class="ctl">
+        <label for="vol">دەنگ</label>
+        <input type="range" id="vol" min="0" max="100" value="75" aria-label="بەرزی دەنگ">
+      </div>
+    </div>
+  </header>
+
+  <div class="practice" id="practice" hidden>
+    <div class="p-top">
+      <strong id="pTitle"></strong>
+      <span class="p-text" id="pText"></span>
+      <span class="msg" id="msg"></span>
+    </div>
+    <div class="p-row">
+      <div class="song-notes" id="songNotes"></div>
+      <div class="p-btns">
+        <select id="tempo" aria-label="خێرایی">
+          <option value="60">هێواش</option>
+          <option value="90" selected>ناوەند</option>
+          <option value="120">خێرا</option>
+        </select>
+        <button id="demo" aria-pressed="false">▶ گوێ بگرە</button>
+        <button id="orig" aria-pressed="false" hidden>دەنگی ئەسڵی</button>
+        <button id="restart">دووبارە</button>
+        <button id="closeP" aria-label="داخستنی مەشق">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="board">
+    <div class="felt"></div>
+    <div class="keys" id="keys" aria-label="کلیلەکانی پیانۆ"></div>
+  </div>
+  <p class="rotate">بۆ کلیلی زیاتر، مۆبایلەکەت بە پانی بسوڕێنە</p>
+  <p class="foot">Profile owner: C. Yousif Najmadin</p>
+</div>
+
+<div class="sheet" id="sheet" dir="rtl" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="card-head">
+      <h2 id="sheetTitle">فێربوون</h2>
+      <button id="closeSheet" aria-label="داخستن">✕</button>
+    </div>
+    <section>
+      <h3>وانەکان، هەنگاو بە هەنگاو</h3>
+      <div class="list" id="lessonList"></div>
+    </section>
+    <section>
+      <h3>ئاوازەکان</h3>
+      <div class="list" id="songList"></div>
+    </section>
+    <section>
+      <h3>لە فایلی دەنگەوە</h3>
+      <p class="help">
+        فایلێکی دەنگی هەڵبژێرە (MP3، WAV، M4A). ئاوازەکەی دەدۆزرێتەوە و دەکرێتە نۆتە لەسەر کلیلەکان.
+        باشترین ئەنجام لەگەڵ یەک دەنگ دەبێت: گۆرانی وتن بەبێ مۆسیقا، فیکە، یان یەک ئامێر.
+        بۆ گۆرانیی تەواو کە دەنگ و مۆسیقای پێکەوەیە، ئەنجامەکە نزیکەیی دەبێت.
+      </p>
+      <div class="file-row">
+        <label class="file-btn">هەڵبژاردنی فایل<input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" class="vh"></label>
+        <label class="num" for="aStart">لە چرکەی <input type="number" id="aStart" min="0" value="0" inputmode="numeric"></label>
+        <label class="num" for="aLen">بۆ ماوەی <input type="number" id="aLen" min="3" max="120" value="30" inputmode="numeric"> چرکە</label>
+      </div>
+      <div class="bar" id="aBar" hidden><i id="aBarFill"></i></div>
+      <p class="status" id="audioStatus"></p>
+    </section>
+    <section>
+      <h3>ئاوازی خۆت بنووسە</h3>
+      <textarea id="custom" spellcheck="false" placeholder="دۆ دۆ سۆڵ سۆڵ لا لا سۆڵ-"></textarea>
+      <p class="help">
+        ناوی نۆتەکان بە بۆشایی لێک جیا بکەرەوە. دەتوانیت بنووسیت <code>دۆ ڕێ می فا سۆڵ لا سی</code> یان <code>C D E F G A B</code>.
+        بۆ کلیلی ڕەش <code>#</code> یان <code>b</code> زیاد بکە، وەک <code>F#</code> یان <code>فا#</code>.
+        ژمارە ئۆکتاڤ دیاری دەکات، وەک <code>C5</code> یان <code>دۆ5</code> (ئەگەر نەینووسیت ٤ دادەنرێت).
+        هەر <code>-</code> یەک لێدانێک درێژتری دەکات، وەک <code>سۆڵ--</code>.
+      </p>
+      <p class="err" id="customErr"></p>
+      <button class="go" id="customGo">دەست پێ بکە</button>
+    </section>
+    <section>
+      <h3>پاشەکەوتکردن و هاوبەشکردن</h3>
+      <p class="help">ئاوازی ناو خانەی «ئاوازی خۆت» لەم ئامێرەدا پاشەکەوت دەکرێت. بۆ هاوبەشکردن، نۆتەکان دەنێردرێن و کەسی بەرامبەر لە خانەی «ئاوازی خۆت» دایدەنێت.</p>
+      <div class="file-row">
+        <input type="text" id="saveName" class="txt" placeholder="ناوی ئاواز" maxlength="40">
+        <button class="go" id="saveBtn">پاشەکەوتکردن</button>
+        <button class="alt" id="shareBtn">هاوبەشکردن</button>
+      </div>
+      <p class="status" id="saveStatus"></p>
+      <div class="list" id="savedList"></div>
+    </section>
+    <p class="credit">خاوەنی پرۆفایل: C. Yousif Najmadin</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ABC = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const SOL = ['دۆ','دۆ#','ڕێ','ڕێ#','می','فا','فا#','سۆڵ','سۆڵ#','لا','لا#','سی'];
+  const isBlack = m => [1,3,6,8,10].includes(m % 12);
+
+  const LESSONS = [
+    {id:'l1', title:'وانەی ١: دۆزینەوەی دۆ', short:'دۆ لە کوێی کیبۆردەکەدایە',
+     text:'دۆ (C) ئەو کلیلە سپییەیە کە ڕاستەوخۆ لە چەپی هەر دوو کلیلە ڕەشەکەوەیە. هەموو دۆکان بژەنە.',
+     notes:'C4 C5 C4 C5 C4-'},
+    {id:'l2', title:'وانەی ٢: پێنج پەنجە', short:'دەستی ڕاست لەسەر دۆ تا سۆڵ',
+     text:'پەنجە گەورەی دەستی ڕاست (١) لەسەر دۆ دابنێ، هەر پەنجەیەک لەسەر کلیلێک. ژمارەکان پەنجەکان نیشان دەدەن.',
+     notes:'C4 D4 E4 F4 G4 F4 E4 D4 C4-', fingers:'1 2 3 4 5 4 3 2 1'},
+    {id:'l3', title:'وانەی ٣: کلیلە ڕەشەکان', short:'کۆمەڵەی دوو و سێ',
+     text:'کلیلە ڕەشەکان بە کۆمەڵەی دوو و سێ دانراون. ئەم شێوەیە یارمەتیت دەدات خێرا شوێنی خۆت بدۆزیتەوە.',
+     notes:'C#4 D#4 F#4 G#4 A#4 G#4 F#4 D#4 C#4-', fingers:'2 3 2 3 4 3 2 3 2'},
+    {id:'l4', title:'وانەی ٤: سکەیلی C', short:'پەڕینەوەی پەنجە گەورە',
+     text:'دوای می (E)، پەنجە گەورە لە ژێر دەستەوە ببە بۆ سەر فا (F). لە گەڕانەوەدا پەنجەی ٣ لە سەرەوە دەپەڕێتەوە.',
+     notes:'C4 D4 E4 F4 G4 A4 B4 C5- B4 A4 G4 F4 E4 D4 C4-', fingers:'1 2 3 1 2 3 4 5 4 3 2 1 3 2 1'},
+    {id:'l5', title:'وانەی ٥: ئەکۆردەکانی C، F و G', short:'نۆتەکانی ئەکۆرد یەک بە یەک',
+     text:'ئەم سێ ئەکۆردە بنەمای زۆربەی گۆرانییەکانن. نۆتەکانی هەر ئەکۆردێک یەک بە یەک بژەنە، پاشان هەوڵ بدە پێکەوە بیانژەنیت.',
+     notes:'C4 E4 G4- C4 F4 A4- D4 G4 B4- C4 E4 G4--', fingers:'1 3 5 1 3 5 1 3 5 1 3 5'}
+  ];
+  const SONGS = [
+    {id:'mary', title:'Mary Had a Little Lamb', short:'زۆر ئاسان، تەنها ٣ پەنجە',
+     notes:'E4 D4 C4 D4 E4 E4 E4- D4 D4 D4- E4 G4 G4- E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4---'},
+    {id:'twinkle', title:'Twinkle Twinkle Little Star', short:'ئاسان',
+     notes:'C4 C4 G4 G4 A4 A4 G4- F4 F4 E4 E4 D4 D4 C4- G4 G4 F4 F4 E4 E4 D4- G4 G4 F4 F4 E4 E4 D4- C4 C4 G4 G4 A4 A4 G4- F4 F4 E4 E4 D4 D4 C4-'},
+    {id:'ode', title:'Ode to Joy (بیتهۆڤن)', short:'ناوەند',
+     notes:'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4- E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4-'},
+    {id:'jingle', title:'Jingle Bells', short:'ناوەند',
+     notes:'E4 E4 E4- E4 E4 E4- E4 G4 C4:1.5 D4:0.5 E4--- F4 F4 F4:1.5 F4:0.5 F4 E4 E4 E4:0.5 E4:0.5 E4 D4 D4 E4 D4- G4-'}
+  ];
+
+  /* ---------- melody parser ---------- */
+  const NAME_MAP = [['سۆڵ',7],['سۆل',7],['دۆ',0],['ڕێ',2],['رێ',2],['ڕی',2],['می',4],['فا',5],['لا',9],['سی',11],
+    ['sol',7],['so',7],['do',0],['re',2],['mi',4],['fa',5],['la',9],['si',11],['ti',11],
+    ['c',0],['d',2],['e',4],['f',5],['g',7],['a',9],['b',11]];
+  function normDigits(s){ return s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0); }
+  function parseMelody(str){
+    const toks = normDigits(str || '').trim().split(/[\s,،|]+/).filter(Boolean);
+    const notes = [], bad = [];
+    for (const tok of toks) {
+      const low = tok.toLowerCase();
+      const hit = NAME_MAP.find(([n]) => low.startsWith(n));
+      if (!hit) { bad.push(tok); continue; }
+      let rest = low.slice(hit[0].length), pc = hit[1], oct = 4, beats = 1;
+      if (rest[0] === '#' || rest[0] === '♯') { pc++; rest = rest.slice(1); }
+      else if (rest[0] === 'b' || rest[0] === '♭') { pc--; rest = rest.slice(1); }
+      const om = rest.match(/^\d/); if (om) { oct = +om[0]; rest = rest.slice(1); }
+      const bm = rest.match(/^:(\d+(?:\.\d+)?)/);
+      if (bm) { beats = +bm[1]; rest = rest.slice(bm[0].length); }
+      const dashes = (rest.match(/^-+/) || [''])[0]; beats += dashes.length; rest = rest.slice(dashes.length);
+      if (rest) { bad.push(tok); continue; }
+      notes.push({m: 12 * (oct + 1) + pc, b: beats});
+    }
+    return {notes, bad};
+  }
+
+  const store = {
+    get(k,d){try{const v=localStorage.getItem('pg-'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+    set(k,v){try{localStorage.setItem('pg-'+k,JSON.stringify(v))}catch(e){}}
+  };
+
+  const state = {
+    sound: store.get('sound','piano'),
+    octave: store.get('octave',4),
+    labels: store.get('labels','sol'),
+    sustain:false, volume:0.75, tempo:90,
+    cur:null, step:0, mistakes:0
+  };
+
+  const $ = id => document.getElementById(id);
+  const keysEl = $('keys');
+  let keyEls = new Map();
+  let startMidi = 60, endMidi = 72;
+
+  /* ---------- audio ---------- */
+  let ctx, master, waves = {};
+  const voices = new Map();
+  function ensureAudio(){
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = state.volume;
+    master.connect(comp); comp.connect(ctx.destination);
+    const mk = h => ctx.createPeriodicWave(new Float32Array(h.length), new Float32Array(h));
+    waves.piano = mk([0,1,.55,.32,.22,.12,.09,.05,.04,.025,.015]);
+    waves.organ = mk([0,1,.8,0,.5,0,.3,0,.25,0,.1]);
+    waves.soft  = mk([0,1,.12,.05,.02]);
+  }
+  function startVoice(midi){
+    stopVoice(midi, 0.03);
+    const t = ctx.currentTime, f = 440 * Math.pow(2,(midi-69)/12), s = state.sound;
+    const g = ctx.createGain(), filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass'; filt.Q.value = 0.5;
+    const oscs = (s === 'organ' ? [0] : [-4, 4]).map(det => {
+      const o = ctx.createOscillator(); o.setPeriodicWave(waves[s]);
+      o.frequency.value = f; o.detune.value = det; o.connect(filt); o.start(t); return o;
+    });
+    filt.connect(g); g.connect(master);
+    const low = 1 - (midi - 21) / 88;
+    g.gain.setValueAtTime(0.0001, t);
+    if (s === 'piano') {
+      filt.frequency.setValueAtTime(Math.min(f*10, 14000), t);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(f*2, 300), t + 1.6);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.005);
+      g.gain.setTargetAtTime(0.0001, t + 0.02, 0.5 + low * 1.6);
+    } else if (s === 'organ') {
+      filt.frequency.value = Math.min(f*8, 9000);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.015);
+    } else {
+      filt.frequency.value = Math.min(f*4, 5000);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.06);
+      g.gain.setTargetAtTime(0.0001, t + 0.1, 1.4 + low * 1.5);
+    }
+    const v = {g, oscs};
+    voices.set(midi, v);
+    if (s !== 'organ') oscs.forEach(o => o.stop(t + 9));
+    oscs[0].onended = () => { if (voices.get(midi) === v) voices.delete(midi); };
+  }
+  function stopVoice(midi, tau){
+    const v = voices.get(midi); if (!v) return;
+    const t = ctx.currentTime;
+    if (v.g.gain.cancelAndHoldAtTime) v.g.gain.cancelAndHoldAtTime(t);
+    else { const cur = v.g.gain.value; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(cur, t); }
+    v.g.gain.setTargetAtTime(0.0001, t, tau);
+    v.oscs.forEach(o => { try{ o.stop(t + tau * 8); }catch(e){} });
+    voices.delete(midi);
+  }
+
+  /* ---------- keyboard ---------- */
+  function nameOf(m, withOct){
+    const pc = m % 12;
+    if (state.labels === 'abc') return ABC[pc] + (withOct ? Math.floor(m/12)-1 : '');
+    return SOL[pc];
+  }
+  function labelFor(m){
+    if (state.labels === 'none') return '';
+    const pc = m % 12;
+    if (state.labels === 'abc') return ABC[pc] + (pc === 0 ? Math.floor(m/12)-1 : '');
+    return SOL[pc];
+  }
+  function build(){
+    const w = keysEl.clientWidth || window.innerWidth;
+    const portrait = window.innerHeight > window.innerWidth;
+    const nWhite = Math.max(8, Math.min(29, Math.floor(w / (portrait ? 44 : 50))));
+    startMidi = 12 * (state.octave + 1);
+    keysEl.innerHTML = ''; keyEls = new Map();
+    const whites = [], blacks = [];
+    let m = startMidi, wc = 0;
+    while (wc < nWhite) {
+      if (isBlack(m)) blacks.push({m, after: wc}); else { whites.push(m); wc++; }
+      m++;
+    }
+    endMidi = whites[whites.length-1];
+    const ww = 100 / nWhite, bw = ww * 0.6;
+    whites.forEach(m => {
+      const d = document.createElement('div');
+      d.className = 'key white' + (m % 12 === 0 ? ' c-mark' : '');
+      d.dataset.m = m; d.textContent = labelFor(m);
+      keysEl.appendChild(d); keyEls.set(m, d);
+    });
+    blacks.forEach(({m, after}) => {
+      if (m > endMidi) return;
+      const d = document.createElement('div');
+      d.className = 'key black'; d.dataset.m = m;
+      d.style.left = (after * ww - bw/2) + '%'; d.style.width = bw + '%';
+      keysEl.appendChild(d); keyEls.set(m, d);
+    });
+    $('octVal').textContent = state.octave;
+    showHint();
+  }
+
+  const held = new Map();
+  const downCount = new Map();
+  function press(m){
+    ensureAudio();
+    downCount.set(m, (downCount.get(m)||0) + 1);
+    keyEls.get(m)?.classList.add('down');
+    startVoice(m);
+    checkSong(m);
+  }
+  function release(m){
+    const c = (downCount.get(m)||1) - 1;
+    if (c <= 0) { downCount.delete(m); keyEls.get(m)?.classList.remove('down'); }
+    else downCount.set(m, c);
+    if (!state.sustain && c <= 0) stopVoice(m, state.sound === 'piano' ? 0.09 : 0.06);
+  }
+  const keyAt = (x,y) => { const el = document.elementFromPoint(x,y); const k = el && el.closest && el.closest('.key'); return k ? +k.dataset.m : null; };
+
+  keysEl.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const m = keyAt(e.clientX, e.clientY); if (m === null) return;
+    try{ keysEl.setPointerCapture(e.pointerId); }catch(err){}
+    held.set(e.pointerId, m); press(m);
+  });
+  keysEl.addEventListener('pointermove', e => {
+    if (!held.has(e.pointerId)) return;
+    const m = keyAt(e.clientX, e.clientY), prev = held.get(e.pointerId);
+    if (m === prev) return;
+    if (prev !== null) release(prev);
+    held.set(e.pointerId, m);
+    if (m !== null) press(m);
+  });
+  const end = e => { if (!held.has(e.pointerId)) return; const m = held.get(e.pointerId); held.delete(e.pointerId); if (m !== null) release(m); };
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t => keysEl.addEventListener(t, end));
+  keysEl.addEventListener('contextmenu', e => e.preventDefault());
+
+  const KB = 'awsedftgyhujkolp;';
+  const kbHeld = new Set();
+  const typing = e => ['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName) || !$('sheet').hidden;
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('sheet').hidden) { closeSheet(); return; }
+    if (e.repeat || typing(e)) return;
+    const i = KB.indexOf(e.key.toLowerCase()); if (i < 0) return;
+    const m = startMidi + i; if (m > endMidi || kbHeld.has(m)) return;
+    kbHeld.add(m); press(m);
+  });
+  window.addEventListener('keyup', e => {
+    const i = KB.indexOf(e.key.toLowerCase()); if (i < 0) return;
+    const m = startMidi + i; if (!kbHeld.has(m)) return;
+    kbHeld.delete(m); release(m);
+  });
+
+  /* ---------- practice ---------- */
+  let demoActive = false, demoIdx = -1, demoTimer = null;
+
+  function startPractice(item){
+    stopDemo(true);
+    const {notes} = parseMelody(item.notes);
+    if (!notes.length) return;
+    const fingers = (item.fingers || '').split(/\s+/).filter(Boolean);
+    stopOrig();
+    state.cur = {title:item.title, text:item.text || '', notes, fingers, audio:item.audio || null};
+    $('orig').hidden = !item.audio;
+    state.step = 0; state.mistakes = 0;
+    const min = Math.min(...notes.map(n => n.m));
+    state.octave = Math.max(1, Math.min(6, Math.floor(min/12) - 1)); store.set('octave', state.octave);
+    $('practice').hidden = false;
+    $('pTitle').textContent = item.title;
+    $('pText').textContent = item.text || '';
+    closeSheet();
+    build(); renderSong();
+  }
+  function closePractice(){
+    stopDemo(true); stopOrig();
+    state.cur = null; $('practice').hidden = true;
+    build();
+  }
+  function renderSong(){
+    const box = $('songNotes'); box.innerHTML = '';
+    const cur = state.cur; if (!cur) return;
+    const idx = demoActive ? demoIdx : state.step;
+    cur.notes.forEach((n,i) => {
+      const c = document.createElement('div');
+      c.className = 'chip' + (n.b >= 2 ? ' long' : '') + (i < idx ? ' done' : i === idx ? ' now' : '');
+      const nm = document.createElement('span'); nm.textContent = nameOf(n.m, false); c.appendChild(nm);
+      if (cur.fingers[i]) { const fg = document.createElement('span'); fg.className = 'fg'; fg.textContent = 'پەنجە ' + cur.fingers[i]; c.appendChild(fg); }
+      box.appendChild(c);
+    });
+    const now = box.children[idx];
+    if (now) box.scrollLeft = now.offsetLeft - box.clientWidth/2 + now.offsetWidth/2;
+    const msg = $('msg');
+    if (!demoActive && state.step >= cur.notes.length) {
+      msg.textContent = 'دەستخۆش! تەواو بوو · ' + (state.mistakes ? state.mistakes + ' هەڵە' : 'بێ هەڵە');
+      msg.classList.add('win');
+    } else if (demoActive) { msg.textContent = 'گوێ بگرە و سەیری کلیلەکان بکە'; msg.classList.remove('win'); }
+    else { msg.textContent = (state.step + 1) + ' / ' + cur.notes.length; msg.classList.remove('win'); }
+    showHint();
+  }
+  function showHint(){
+    keyEls.forEach(el => { el.classList.remove('hint'); delete el.dataset.fg; });
+    const cur = state.cur; if (!cur || demoActive) return;
+    const n = cur.notes[state.step]; if (!n) return;
+    const el = keyEls.get(n.m);
+    if (el) { el.dataset.fg = cur.fingers[state.step] || ''; el.classList.add('hint'); }
+    else {
+      $('msg').textContent = 'نۆتەکە لە دەرەوەی کیبۆردە، ئۆکتاڤ بگۆڕە';
+    }
+  }
+  function checkSong(m){
+    const cur = state.cur; if (!cur || demoActive || state.step >= cur.notes.length) return;
+    if (cur.notes[state.step].m === m) { state.step++; renderSong(); }
+    else {
+      state.mistakes++;
+      const el = keyEls.get(m);
+      if (el) { el.classList.add('wrong'); setTimeout(() => el.classList.remove('wrong'), 260); }
+    }
+  }
+
+  function playDemo(){
+    const cur = state.cur; if (!cur) return;
+    ensureAudio(); stopDemo(true);
+    demoActive = true; $('demo').setAttribute('aria-pressed','true'); $('demo').textContent = '■ وەستان';
+    const beat = 60000 / state.tempo; let i = 0;
+    const next = () => {
+      if (i >= cur.notes.length) { stopDemo(); return; }
+      const n = cur.notes[i]; demoIdx = i; renderSong();
+      const el = keyEls.get(n.m);
+      el?.classList.add('demo-on'); startVoice(n.m);
+      const dur = n.b * beat, mm = n.m;
+      setTimeout(() => { el?.classList.remove('demo-on'); if (!downCount.has(mm) && !state.sustain) stopVoice(mm, 0.08); }, dur * 0.85);
+      i++; demoTimer = setTimeout(next, dur);
+    };
+    next();
+  }
+  function stopDemo(silent){
+    clearTimeout(demoTimer);
+    const was = demoActive;
+    demoActive = false; demoIdx = -1;
+    keyEls.forEach(el => el.classList.remove('demo-on'));
+    $('demo').setAttribute('aria-pressed','false'); $('demo').textContent = '▶ گوێ بگرە';
+    if (was && !silent) { state.step = 0; state.mistakes = 0; }
+    if (was || !silent) renderSong();
+  }
+
+  /* ---------- original audio playback ---------- */
+  let origSrc = null;
+  function stopOrig(){
+    if (origSrc) { try{ origSrc.onended = null; origSrc.stop(); }catch(e){} origSrc = null; }
+    $('orig').setAttribute('aria-pressed','false'); $('orig').textContent = 'دەنگی ئەسڵی';
+  }
+  function playOrig(){
+    const a = state.cur && state.cur.audio; if (!a) return;
+    ensureAudio(); stopDemo(true); stopOrig();
+    origSrc = ctx.createBufferSource(); origSrc.buffer = a.buffer; origSrc.connect(master);
+    origSrc.onended = stopOrig; origSrc.start(0, a.start, a.len);
+    $('orig').setAttribute('aria-pressed','true'); $('orig').textContent = '■ وەستان';
+  }
+  $('orig').onclick = () => origSrc ? stopOrig() : playOrig();
+
+  /* ---------- melody from an audio file (YIN pitch tracking) ---------- */
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  function setStatus(t, bad){ const s = $('audioStatus'); s.textContent = t; s.classList.toggle('bad', !!bad); }
+  function setBar(p){ $('aBar').hidden = p === null; if (p !== null) $('aBarFill').style.width = Math.round(p*100) + '%'; }
+
+  async function analyzeFile(file){
+    setStatus('فایلەکە دەخوێندرێتەوە…'); setBar(0);
+    ensureAudio();
+    let audio;
+    try {
+      const buf = await file.arrayBuffer();
+      audio = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+    } catch (e) { setBar(null); setStatus('ئەم فایلە ناخوێندرێتەوە. فایلێکی MP3 یان WAV تاقی بکەرەوە.', true); return; }
+
+    const sr = audio.sampleRate;
+    let startSec = Math.max(0, +$('aStart').value || 0);
+    const lenSec = Math.max(3, Math.min(120, +$('aLen').value || 30));
+    if (startSec >= audio.duration - 1) { setBar(null); setStatus('فایلەکە ' + Math.floor(audio.duration) + ' چرکەیە. چرکەی دەستپێک کەمتر بکە.', true); return; }
+    const s0 = Math.floor(startSec * sr), s1 = Math.min(audio.length, s0 + Math.floor(lenSec * sr));
+
+    // mono + downsample to ~11 kHz + gentle high-pass to quiet the bass
+    const chs = []; for (let c = 0; c < audio.numberOfChannels; c++) chs.push(audio.getChannelData(c));
+    const dec = Math.max(1, Math.round(sr / 11025)), fs = sr / dec;
+    const n = Math.floor((s1 - s0) / dec), x = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let s = 0; const base = s0 + i * dec;
+      for (const ch of chs) for (let k = 0; k < dec; k++) s += ch[base + k] || 0;
+      x[i] = s / (dec * chs.length);
+    }
+    const a = Math.exp(-2 * Math.PI * 110 / fs); let px = 0, py = 0;
+    for (let i = 0; i < n; i++) { const y = a * (py + x[i] - px); px = x[i]; py = y; x[i] = y; }
+
+    setStatus('ئاوازەکە دەدۆزرێتەوە…');
+    const W = 512, HOP = 256, tauMin = Math.floor(fs / 1100), tauMax = Math.ceil(fs / 75);
+    const frames = Math.max(0, Math.floor((n - W - tauMax) / HOP));
+    const d = new Float32Array(tauMax + 1);
+    const pitch = new Array(frames).fill(null), rms = new Float32Array(frames);
+    for (let f = 0; f < frames; f++) {
+      const off = f * HOP;
+      let e = 0; for (let j = 0; j < W; j++) e += x[off + j] * x[off + j];
+      rms[f] = Math.sqrt(e / W);
+      if (rms[f] > 1e-4) {
+        for (let tau = 1; tau <= tauMax; tau++) {
+          let s = 0; for (let j = 0; j < W; j++) { const df = x[off + j] - x[off + j + tau]; s += df * df; }
+          d[tau] = s;
+        }
+        let run = 0; d[0] = 1;
+        for (let tau = 1; tau <= tauMax; tau++) { run += d[tau]; d[tau] = run > 0 ? d[tau] * tau / run : 1; }
+        let best = -1;
+        for (let tau = tauMin; tau < tauMax; tau++) {
+          if (d[tau] < 0.18) { while (tau + 1 < tauMax && d[tau + 1] < d[tau]) tau++; best = tau; break; }
+        }
+        if (best > 0) {
+          const y0 = d[best - 1], y1 = d[best], y2 = d[best + 1], den = y0 + y2 - 2 * y1;
+          const t = den ? best + (y0 - y2) / (2 * den) : best;
+          const fr = fs / t;
+          if (fr >= 75 && fr <= 1100) pitch[f] = 69 + 12 * Math.log2(fr / 440);
+        }
+      }
+      if (f % 80 === 0) { setBar(f / frames); await tick(); }
+    }
+    setBar(1);
+
+    // voiced frames → midi, median smoothing
+    let rmax = 0; for (const r of rms) rmax = Math.max(rmax, r);
+    const raw = pitch.map((p, i) => (p !== null && rms[i] > rmax * 0.05) ? Math.round(p) : null);
+    const mid = raw.map((m, i) => {
+      if (m === null) return null;
+      const w = []; for (let k = i - 2; k <= i + 2; k++) if (raw[k] != null) w.push(raw[k]);
+      w.sort((p, q) => p - q); return w[w.length >> 1];
+    });
+
+    // segment into notes (split on pitch change or a fresh attack)
+    const segs = []; let cur = null;
+    for (let i = 0; i < mid.length; i++) {
+      const m = mid[i];
+      const attack = cur && m === cur.m && i >= 2 && rms[i] > 1.8 * Math.min(rms[i - 1], rms[i - 2]);
+      if (!cur || m !== cur.m || attack) { if (cur) segs.push(cur); cur = {m, len: 0}; }
+      cur.len++;
+    }
+    if (cur) segs.push(cur);
+    let notes = segs.filter(s => s.m !== null && s.len >= 3);
+    // merge tiny same-pitch fragments that sit back to back
+    const merged = [];
+    for (const s of notes) { const last = merged[merged.length - 1]; if (last && last.m === s.m && s.len < 4) last.len += s.len; else merged.push({...s}); }
+    notes = merged.slice(0, 300);
+
+    setBar(null);
+    if (notes.length < 2) { setStatus('هیچ ئاوازێکی ڕوون نەدۆزرایەوە. بەشێکی تر هەڵبژێرە یان دەنگێکی ڕوونتر تاقی بکەرەوە.', true); return; }
+
+    // fold octave slips toward the melody's centre, then fit to the playable range
+    const sorted = notes.map(s => s.m).sort((p, q) => p - q), med = sorted[sorted.length >> 1];
+    notes.forEach(s => { while (s.m > med + 12) s.m -= 12; while (s.m < med - 12) s.m += 12; s.m = Math.max(36, Math.min(96, s.m)); });
+
+    // durations → beats (median note = 1 beat)
+    const lens = notes.map(s => s.len).sort((p, q) => p - q), beatLen = lens[lens.length >> 1];
+    const text = notes.map(s => {
+      const b = Math.max(0.5, Math.min(4, Math.round(s.len / beatLen * 2) / 2));
+      const pc = s.m % 12, oct = Math.floor(s.m / 12) - 1;
+      const nm = (state.labels === 'abc' ? ABC[pc] : SOL[pc]) + oct;
+      return Number.isInteger(b) ? nm + '-'.repeat(b - 1) : nm + ':' + b;
+    }).join(' ');
+
+    $('custom').value = text; store.set('custom', text);
+    const realLen = (s1 - s0) / sr;
+    setStatus(notes.length + ' نۆتە دۆزرانەوە.');
+    startPractice({
+      id: 'audio', title: 'ئاوازی ' + file.name.replace(/\.[^.]+$/, ''),
+      text: 'نۆتەکان بە شێوەی خۆکار دۆزرانەوە و لەوانەیە هەندێکیان هەڵە بن. «دەنگی ئەسڵی» بەراورد بکە، و لە بەشی «ئاوازی خۆت» ڕاستیان بکەرەوە.',
+      notes: text, audio: {buffer: audio, start: startSec, len: realLen}
+    });
+  }
+  $('audioFile').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    analyzeFile(f).finally(() => { e.target.value = ''; });
+  });
+
+  /* ---------- learning sheet ---------- */
+  function fillList(el, items){
+    items.forEach(it => {
+      const b = document.createElement('button'); b.className = 'item'; b.id = 'item-' + it.id;
+      const t = document.createElement('b'); t.textContent = it.title;
+      const s = document.createElement('span'); s.textContent = it.short;
+      b.append(t, s); b.onclick = () => startPractice(it); el.appendChild(b);
+    });
+  }
+  fillList($('lessonList'), LESSONS);
+  fillList($('songList'), SONGS);
+  function openSheet(){ stopDemo(true); $('sheet').hidden = false; $('closeSheet').focus(); }
+  function closeSheet(){ $('sheet').hidden = true; }
+  $('openLearn').onclick = openSheet;
+  $('closeSheet').onclick = closeSheet;
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+
+  $('custom').value = store.get('custom', 'دۆ دۆ سۆڵ سۆڵ لا لا سۆڵ- فا فا می می ڕێ ڕێ دۆ-');
+  $('custom').addEventListener('input', e => { store.set('custom', e.target.value); $('customErr').textContent = ''; });
+  $('customGo').onclick = () => {
+    const txt = $('custom').value, {notes, bad} = parseMelody(txt);
+    if (bad.length) { $('customErr').textContent = 'ئەم نۆتانە نەناسرانەوە: ' + bad.join('  ') + '. سەیری نموونەکانی سەرەوە بکە.'; return; }
+    if (!notes.length) { $('customErr').textContent = 'سەرەتا چەند نۆتەیەک بنووسە.'; return; }
+    startPractice({id:'custom', title:'ئاوازی خۆت', text:'کلیلی زەرد بژەنە، یان «گوێ بگرە» دابگرە بۆ بیستنی ئاوازەکە.', notes:txt});
+  };
+
+  /* ---------- save & share ---------- */
+  let saved = store.get('songs', []);
+  const say = (t, bad) => { const s = $('saveStatus'); s.textContent = t; s.classList.toggle('bad', !!bad); };
+  function renderSaved(){
+    const box = $('savedList'); box.innerHTML = '';
+    saved.forEach(s => {
+      const row = document.createElement('div'); row.className = 'saved';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name;
+      const play = document.createElement('button'); play.textContent = 'مەشق';
+      play.onclick = () => startPractice({id:'saved', title:s.name, text:'ئاوازی پاشەکەوتکراو', notes:s.notes});
+      const sh = document.createElement('button'); sh.textContent = 'هاوبەشکردن'; sh.onclick = () => shareNotes(s.name, s.notes);
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = 'سڕینەوە'; del.setAttribute('aria-label', 'سڕینەوەی ' + s.name);
+      del.onclick = () => { saved = saved.filter(x => x.id !== s.id); store.set('songs', saved); renderSaved(); say('سڕایەوە.'); };
+      row.append(nm, play, sh, del); box.appendChild(row);
+    });
+  }
+  async function shareNotes(name, notes){
+    if (navigator.share) {
+      try { await navigator.share({title: name, text: notes}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(notes); say('نۆتەکان کۆپی کران. لە نامەیەکدا بینێرە.'); }
+    catch (e) { const ta = $('custom'); ta.value = notes; ta.focus(); ta.select(); say('نۆتەکان لە خانەی «ئاوازی خۆت» هەڵبژێردران. کۆپییان بکە.'); }
+  }
+  $('saveBtn').onclick = () => {
+    const notes = $('custom').value.trim(), {notes: ns, bad} = parseMelody(notes);
+    if (!notes || !ns.length) { say('سەرەتا ئاوازێک لە خانەی «ئاوازی خۆت» بنووسە.', true); return; }
+    if (bad.length) { say('ئەم نۆتانە نەناسرانەوە: ' + bad.join('  '), true); return; }
+    const name = $('saveName').value.trim() || ('ئاوازی ' + (saved.length + 1));
+    saved.unshift({id: Date.now(), name, notes}); saved = saved.slice(0, 50);
+    store.set('songs', saved); $('saveName').value = ''; renderSaved(); say('«' + name + '» پاشەکەوت کرا.');
+  };
+  $('shareBtn').onclick = () => {
+    const notes = $('custom').value.trim(); if (!notes) { say('ئاوازێک نییە بۆ هاوبەشکردن.', true); return; }
+    shareNotes($('saveName').value.trim() || 'ئاوازی پیانۆی گیرفان', notes);
+  };
+  renderSaved();
+
+  /* ---------- controls ---------- */
+  function setSound(s){
+    state.sound = s; store.set('sound', s);
+    document.querySelectorAll('#soundSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
+    if (ctx) [...voices.keys()].forEach(m => stopVoice(m, 0.05));
+  }
+  $('soundSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSound(b.dataset.s); });
+  const setOct = o => { state.octave = Math.max(1, Math.min(6, o)); store.set('octave', state.octave); build(); };
+  $('octDown').onclick = () => setOct(state.octave - 1);
+  $('octUp').onclick = () => setOct(state.octave + 1);
+  $('sustain').onclick = e => {
+    state.sustain = !state.sustain; e.currentTarget.setAttribute('aria-pressed', state.sustain);
+    if (!state.sustain && ctx) [...voices.keys()].forEach(m => { if (!downCount.has(m)) stopVoice(m, 0.15); });
+  };
+  $('labels').value = state.labels;
+  $('labels').onchange = e => { state.labels = e.target.value; store.set('labels', state.labels); build(); renderSong(); };
+  $('vol').oninput = e => { state.volume = e.target.value / 100; if (master) master.gain.setTargetAtTime(state.volume, ctx.currentTime, 0.02); };
+  $('tempo').onchange = e => { state.tempo = +e.target.value; };
+  $('demo').onclick = () => demoActive ? stopDemo() : playDemo();
+  $('restart').onclick = () => { stopDemo(true); state.step = 0; state.mistakes = 0; renderSong(); };
+  $('closeP').onclick = closePractice;
+
+  setSound(state.sound);
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { build(); renderSong(); }, 120); });
+  build();
+})();
+</script>
+</body>
+</html>
